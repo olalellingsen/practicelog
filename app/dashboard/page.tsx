@@ -42,21 +42,20 @@ export default function DashboardPage() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-8">
-      <header className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">PracticeLog</h1>
-        <div className="flex items-center gap-2">
+      <header className="space-y-4">
+        <h1 className="text-3xl font-bold text-center">PracticeLog</h1>
+        <div className="flex justify-center">
           <Button variant="ghost" size="sm" asChild>
             <Link href="/exercises">Exercises</Link>
+          </Button>
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/pieces">Pieces</Link>
           </Button>
           <Button variant="ghost" size="sm" onClick={logout}>
             Sign out
           </Button>
         </div>
       </header>
-
-      <Button size="lg" className="w-full text-base" asChild>
-        <Link href="/session">Start session</Link>
-      </Button>
 
       <div className="grid grid-cols-2 gap-4">
         <Card size="sm">
@@ -115,6 +114,11 @@ export default function DashboardPage() {
             ))}
           </ul>
         )}
+      </section>
+      <section className="fixed sm:relative bottom-0 left-0 right-0 bg-background/80 backdrop-blur p-4 sm:p-0">
+        <Button size="lg" className="w-full text-base" asChild>
+          <Link href="/session">Start session</Link>
+        </Button>
       </section>
     </div>
   );

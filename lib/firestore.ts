@@ -8,9 +8,9 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import type { Exercise, Session, SessionBlock } from "@/types";
+import type { Exercise, Piece, Session, SessionBlock } from "@/types";
 
-// Exercises
+// Exercises (technique only)
 
 export async function getExercises(): Promise<Exercise[]> {
   const snap = await getDocs(collection(db, "exercises"));
@@ -30,6 +30,23 @@ export async function addExercise(
   return ref.id;
 }
 
+// Pieces (repertoire, transcriptions, etudes)
+
+export async function getPieces(): Promise<Piece[]> {
+  const snap = await getDocs(collection(db, "pieces"));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Piece));
+}
+
+export async function addPiece(
+  data: Omit<Piece, "id" | "createdAt">
+): Promise<string> {
+  const { composer, ...rest } = data;
+  const doc: Record<string, unknown> = { ...rest, createdAt: serverTimestamp() };
+  if (composer !== undefined) doc.composer = composer;
+  const ref = await addDoc(collection(db, "pieces"), doc);
+  return ref.id;
+}
+
 // Sessions
 
 export async function finalizeSession(
@@ -38,13 +55,19 @@ export async function finalizeSession(
   blocks: SessionBlock[]
 ): Promise<void> {
   const totalDurationSeconds = blocks.reduce((sum, b) => sum + b.durationSeconds, 0);
+  const cleanBlocks = blocks.map((block) => {
+    const cleaned: Record<string, unknown> = { ...block };
+    if (cleaned.exerciseId === undefined) delete cleaned.exerciseId;
+    if (cleaned.pieceId === undefined) delete cleaned.pieceId;
+    return cleaned;
+  });
   await addDoc(collection(db, "sessions"), {
     userId,
     date: Timestamp.fromDate(startTime),
     startTime: Timestamp.fromDate(startTime),
     endTime: Timestamp.now(),
     totalDurationSeconds,
-    blocks,
+    blocks: cleanBlocks,
   });
 }
 

@@ -4,8 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Timestamp } from "firebase/firestore";
 import { useAuth } from "@/lib/AuthContext";
-import { getExercises, finalizeSession } from "@/lib/firestore";
-import type { Exercise, SessionBlock, ActiveBlock } from "@/types";
+import { getExercises, getPieces, finalizeSession } from "@/lib/firestore";
+import { LOG_CATEGORIES, PIECE_CATEGORIES } from "@/types";
+import type {
+  Exercise,
+  Piece,
+  SessionBlock,
+  ActiveBlock,
+  LogCategory,
+  PieceCategory,
+} from "@/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,18 +29,16 @@ export default function SessionPage() {
   const router = useRouter();
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [pieces, setPieces] = useState<Piece[]>([]);
   const [sessionStartTime] = useState(() => new Date());
   const [blocks, setBlocks] = useState<SessionBlock[]>([]);
   const [active, setActive] = useState<ActiveBlock | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const [totalElapsed, setTotalElapsed] = useState(0);
   const [paused, setPaused] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [filter, setFilter] = useState<string>("all");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const totalTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -41,22 +47,14 @@ export default function SessionPage() {
   useEffect(() => {
     if (!user) return;
     getExercises().then(setExercises);
-    totalTickRef.current = setInterval(
-      () => setTotalElapsed((t) => t + 1),
-      1000,
-    );
-    return () => {
-      if (totalTickRef.current) clearInterval(totalTickRef.current);
-    };
+    getPieces().then(setPieces);
   }, [user]);
 
-  // Reset elapsed and paused whenever a new exercise starts
   useEffect(() => {
     setElapsed(0);
     setPaused(false);
   }, [active]);
 
-  // Start/stop the tick based on active + paused
   useEffect(() => {
     if (active && !paused) {
       tickRef.current = setInterval(() => setElapsed((e) => e + 1), 1000);
@@ -69,24 +67,45 @@ export default function SessionPage() {
   }, [active, paused]);
 
   function startExercise(exercise: Exercise) {
-    if (active) stopCurrentBlock();
+    if (active) saveCurrentBlock();
     setActive({
       exerciseId: exercise.id,
-      exerciseTitle: exercise.title,
+      label: exercise.title,
+      category: "Technique",
       startTime: new Date(),
     });
   }
 
-  function stopCurrentBlock() {
-    if (!active) return;
-    if (elapsed < 3) {
+  function startPieceBlock(piece: Piece) {
+    if (active) saveCurrentBlock();
+    setActive({
+      pieceId: piece.id,
+      label: piece.title,
+      category: piece.category,
+      startTime: new Date(),
+    });
+  }
+
+  function startCategoryBlock(category: LogCategory) {
+    if (active) saveCurrentBlock();
+    setActive({
+      label: category,
+      category,
+      startTime: new Date(),
+    });
+  }
+
+  function saveCurrentBlock() {
+    if (!active || elapsed < 3) {
       setActive(null);
       return;
     }
     const block: SessionBlock = {
       id: crypto.randomUUID(),
       exerciseId: active.exerciseId,
-      exerciseTitle: active.exerciseTitle,
+      pieceId: active.pieceId,
+      label: active.label,
+      category: active.category,
       startTime: Timestamp.fromDate(active.startTime),
       endTime: Timestamp.fromDate(new Date()),
       durationSeconds: elapsed,
@@ -95,27 +114,13 @@ export default function SessionPage() {
     setActive(null);
   }
 
-  function pauseCurrentBlock() {
-    setPaused(true);
-  }
-
-  function resumeCurrentBlock() {
-    setPaused(false);
-  }
-
   function discardCurrentBlock() {
     setActive(null);
-  }
-
-  function discardSession() {
-    router.replace("/dashboard");
   }
 
   async function finishSession() {
     if (!user) return;
     setSaving(true);
-
-    // Flush any active block without touching state
     let finalBlocks = blocks;
     if (active && elapsed >= 3) {
       finalBlocks = [
@@ -123,31 +128,32 @@ export default function SessionPage() {
         {
           id: crypto.randomUUID(),
           exerciseId: active.exerciseId,
-          exerciseTitle: active.exerciseTitle,
+          pieceId: active.pieceId,
+          label: active.label,
+          category: active.category,
           startTime: Timestamp.fromDate(active.startTime),
           endTime: Timestamp.fromDate(new Date()),
           durationSeconds: elapsed,
         },
       ];
     }
-
     await finalizeSession(user.uid, sessionStartTime, finalBlocks);
     router.replace("/dashboard");
   }
 
-  const categories = [...new Set(exercises.map((e) => e.category))];
-  const filtered =
-    filter === "all"
-      ? exercises
-      : exercises.filter((e) => e.category === filter);
-
   const totalSessionSeconds =
     blocks.reduce((s, b) => s + b.durationSeconds, 0) + (active ? elapsed : 0);
+
+  const piecesByCategory = PIECE_CATEGORIES.map((cat) => ({
+    cat,
+    items: pieces.filter((p) => p.category === cat),
+  })).filter((g) => g.items.length > 0);
 
   if (loading || !user) return null;
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted-foreground">Session time</p>
@@ -161,7 +167,11 @@ export default function SessionPage() {
               <span className="text-sm text-muted-foreground">
                 Discard session?
               </span>
-              <Button variant="destructive" size="sm" onClick={discardSession}>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => router.replace("/dashboard")}
+              >
                 Yes, discard
               </Button>
               <Button
@@ -193,74 +203,55 @@ export default function SessionPage() {
         </div>
       </div>
 
+      {/* Active block */}
       {active && (
         <Card>
-          <CardContent className="space-y-6">
-            <div className="flex justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider">
-                  {paused ? "Paused" : "Now playing"}
-                </p>
-                <p className="font-semibold mt-0.5">{active.exerciseTitle}</p>
-              </div>
+          <CardContent className="space-y-4">
+            <p className="text-xs text-muted-foreground uppercase tracking-wider text-center">
+              {paused ? "Stopped" : active.category}
+            </p>
 
+            <button
+              onClick={() => setPaused((p) => !p)}
+              className="size-40 border rounded-full flex items-center justify-center mx-auto"
+            >
               <p className="text-2xl font-mono font-bold">
                 {formatElapsed(elapsed)}
               </p>
-            </div>
-            <div className="flex gap-2 justify-center">
-              {paused ? (
+            </button>
+
+            <div className="flex gap-2 justify-between">
+              {paused && (
                 <>
                   <Button
                     variant="destructive"
-                    size="lg"
+                    size="sm"
                     onClick={discardCurrentBlock}
-                    className="text-destructive hover:text-destructive"
                   >
                     Discard
                   </Button>
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    onClick={resumeCurrentBlock}
-                    className="bg-orange-100"
-                  >
-                    Resume
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    className="bg-green-200"
-                    onClick={stopCurrentBlock}
-                  >
+                  <Button size="sm" onClick={saveCurrentBlock}>
                     Save
                   </Button>
                 </>
-              ) : (
-                <Button
-                  variant="destructive"
-                  size="lg"
-                  onClick={pauseCurrentBlock}
-                >
-                  Stop
-                </Button>
               )}
             </div>
           </CardContent>
         </Card>
       )}
 
+      {/* Logged blocks */}
       {blocks.length > 0 && (
         <div className="space-y-1">
           <p className="text-xs text-muted-foreground uppercase tracking-wider">
             Logged this session
           </p>
-          {[...blocks].reverse().map((b) => (
+          {blocks.map((b) => (
             <div
               key={b.id}
               className="flex justify-between text-sm py-1.5 border-b border-border"
             >
-              <span>{b.exerciseTitle}</span>
+              <span>{b.label}</span>
               <span className="font-mono text-muted-foreground">
                 {formatElapsed(b.durationSeconds)}
               </span>
@@ -269,59 +260,120 @@ export default function SessionPage() {
         </div>
       )}
 
-      <div>
-        <div className="flex gap-2 flex-wrap mb-4">
-          <button onClick={() => setFilter("all")}>
-            <Badge variant={filter === "all" ? "default" : "outline"}>
-              All
-            </Badge>
-          </button>
-          {categories.map((c) => (
-            <button key={c} onClick={() => setFilter(c)}>
-              <Badge
-                variant={filter === c ? "default" : "outline"}
-                className="capitalize"
-              >
-                {c}
-              </Badge>
-            </button>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          {filtered.map((ex) => (
-            <button
-              key={ex.id}
-              onClick={() => startExercise(ex)}
-              className="text-left"
-            >
-              <Card
-                size="sm"
-                className={
-                  active?.exerciseId === ex.id ? "bg-accent ring-1" : undefined
-                }
-              >
-                <CardContent>
-                  <p className="font-medium text-sm">{ex.title}</p>
-                  {ex.tags.length > 0 && (
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {ex.tags.slice(0, 2).join(", ")}
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            </button>
-          ))}
-        </div>
-
-        {filtered.length === 0 && (
-          <p className="text-muted-foreground text-sm text-center py-8">
+      {/* Technique exercises */}
+      <div className="space-y-3">
+        <p className="text-xs text-muted-foreground uppercase tracking-wider">
+          Technique
+        </p>
+        {exercises.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
             No exercises yet.{" "}
             <a href="/exercises" className="text-primary hover:underline">
               Add some
             </a>
           </p>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            {exercises.map((ex) => (
+              <button
+                key={ex.id}
+                onClick={() => startExercise(ex)}
+                className="text-left"
+              >
+                <Card
+                  size="sm"
+                  className={
+                    active?.exerciseId === ex.id
+                      ? "ring-2 ring-primary"
+                      : undefined
+                  }
+                >
+                  <CardContent>
+                    <p className="font-medium text-sm">{ex.title}</p>
+                    {ex.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {ex.tags.slice(0, 3).map((tag) => (
+                          <Badge
+                            key={tag}
+                            variant="outline"
+                            className="text-xs capitalize"
+                          >
+                            {tag}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </button>
+            ))}
+          </div>
         )}
+      </div>
+
+      {/* Pieces — grouped by category */}
+      {piecesByCategory.length > 0 &&
+        piecesByCategory.map(({ cat, items }) => (
+          <div key={cat} className="space-y-3">
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">
+              {cat}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {items.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => startPieceBlock(p)}
+                  className="text-left"
+                >
+                  <Card
+                    size="sm"
+                    className={
+                      active?.pieceId === p.id
+                        ? "ring-2 ring-primary"
+                        : undefined
+                    }
+                  >
+                    <CardContent>
+                      <p className="font-medium text-sm">{p.title}</p>
+                      {p.composer && (
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {p.composer}
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+
+      {/* Quick-log categories */}
+      <div className="space-y-3">
+        <p className="text-xs text-muted-foreground uppercase tracking-wider">
+          Quick log
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {([...PIECE_CATEGORIES, ...LOG_CATEGORIES] as const).map((cat) => (
+            <button
+              key={cat}
+              onClick={() => startCategoryBlock(cat as LogCategory)}
+            >
+              <Badge
+                variant={
+                  active?.category === cat &&
+                  !active.exerciseId &&
+                  !active.pieceId
+                    ? "default"
+                    : "outline"
+                }
+                className="cursor-pointer text-sm py-1 px-3"
+              >
+                {cat}
+              </Badge>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
