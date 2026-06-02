@@ -1,36 +1,86 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PracticeLog
 
-## Getting Started
+A personal practice tracking app for musicians — built for trumpet, but adaptable to any instrument. The goal is to minimize logging friction: just open the app, tap what you're playing, and let the timer run.
 
-First, run the development server:
+Inspired by Strava, but focused on the individual practice session rather than social features.
+
+## Features
+
+- **Session timer** — tap an exercise or category to start a timer. Stop it when done, then save or discard.
+- **Technique exercise library** — save named exercises (Clarke studies, long tones, scales etc.) with tags like articulation, flexibility, register, endurance.
+- **Pieces library** — track time spent on specific repertoire, etudes, and transcriptions (e.g. "Joy Spring", "Clifford Brown solo").
+- **Quick-log categories** — tap Ear-training, Other etc. to log anonymous practice time without naming a piece.
+- **Session history** — view past sessions with time of day, total duration, and a per-block breakdown.
+- **Category stats** — see how time is distributed across technique, repertoire, transcriptions etc.
+- **Auto dark/light mode** — follows system preference.
+
+## Data model
+
+Practice is divided into three types:
+
+| Type | Stored as | Example |
+|---|---|---|
+| Technique | Named exercise with tags | Clarke No. 2 — flexibility, articulation |
+| Pieces | Named piece with category | Joy Spring — Repertoire |
+| Quick log | Category only | Ear-training |
+
+Each practice session contains a list of **blocks** — one per exercise or category worked on, with start time, end time, and duration (paused time excluded).
+
+## Tech stack
+
+- [Next.js](https://nextjs.org) (App Router)
+- [Firebase](https://firebase.google.com) — Firestore for data, Auth for authentication
+- [shadcn/ui](https://ui.shadcn.com) with Radix primitives
+- TypeScript, Tailwind CSS
+
+## Getting started
+
+1. Clone the repo and install dependencies:
+
+```bash
+npm install
+```
+
+2. Create a Firebase project at [console.firebase.google.com](https://console.firebase.google.com):
+   - Enable **Authentication** (Email/Password + Google)
+   - Create a **Firestore** database
+   - Add a web app and copy the config
+
+3. Create `.env.local` in the project root:
+
+```env
+NEXT_PUBLIC_FIREBASE_API_KEY=
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
+NEXT_PUBLIC_FIREBASE_APP_ID=
+```
+
+4. Add the following Firestore security rule (so only authenticated users can read/write their own data):
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
+```
+
+5. Run the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Planned
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- PDF / image scanning to auto-populate exercise metadata (title, key, technique type) using Claude vision API
+- Audio-based session detection via Web Audio API
+- Stats dashboard with charts — time per category over weeks/months
+- Per-piece and per-exercise total time tracking across sessions

@@ -1,7 +1,10 @@
 import {
   collection,
+  doc,
   addDoc,
+  getDoc,
   getDocs,
+  onSnapshot,
   query,
   where,
   Timestamp,
@@ -71,10 +74,21 @@ export async function finalizeSession(
   });
 }
 
-export async function getUserSessions(userId: string): Promise<Session[]> {
+export async function getSession(sessionId: string): Promise<Session | null> {
+  const snap = await getDoc(doc(db, "sessions", sessionId));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...snap.data() } as Session;
+}
+
+export function subscribeToUserSessions(
+  userId: string,
+  callback: (sessions: Session[]) => void
+): () => void {
   const q = query(collection(db, "sessions"), where("userId", "==", userId));
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() } as Session))
-    .sort((a, b) => b.date.toMillis() - a.date.toMillis());
+  return onSnapshot(q, (snap) => {
+    const sessions = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as Session))
+      .sort((a, b) => b.date.toMillis() - a.date.toMillis());
+    callback(sessions);
+  });
 }

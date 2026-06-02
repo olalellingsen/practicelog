@@ -213,7 +213,7 @@ export default function SessionPage() {
 
             <button
               onClick={() => setPaused((p) => !p)}
-              className="size-40 border rounded-full flex items-center justify-center mx-auto"
+              className="size-40 hover:bg-muted hover:cursor-pointer border rounded-full flex items-center justify-center mx-auto"
             >
               <p className="text-2xl font-mono font-bold">
                 {formatElapsed(elapsed)}
@@ -285,7 +285,7 @@ export default function SessionPage() {
                   className={
                     active?.exerciseId === ex.id
                       ? "ring-2 ring-primary"
-                      : undefined
+                      : "hover:bg-muted cursor-pointer"
                   }
                 >
                   <CardContent>
@@ -330,7 +330,7 @@ export default function SessionPage() {
                     className={
                       active?.pieceId === p.id
                         ? "ring-2 ring-primary"
-                        : undefined
+                        : "hover:bg-muted cursor-pointer"
                     }
                   >
                     <CardContent>
@@ -355,23 +355,19 @@ export default function SessionPage() {
         </p>
         <div className="flex flex-wrap gap-2">
           {([...PIECE_CATEGORIES, ...LOG_CATEGORIES] as const).map((cat) => (
-            <button
+            <Button
               key={cat}
               onClick={() => startCategoryBlock(cat as LogCategory)}
+              variant={
+                active?.category === cat &&
+                !active.exerciseId &&
+                !active.pieceId
+                  ? "default"
+                  : "outline"
+              }
             >
-              <Badge
-                variant={
-                  active?.category === cat &&
-                  !active.exerciseId &&
-                  !active.pieceId
-                    ? "default"
-                    : "outline"
-                }
-                className="cursor-pointer text-sm py-1 px-3"
-              >
-                {cat}
-              </Badge>
-            </button>
+              {cat}
+            </Button>
           ))}
         </div>
       </div>

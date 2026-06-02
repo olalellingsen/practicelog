@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/AuthContext";
-import { getUserSessions } from "@/lib/firestore";
+import { subscribeToUserSessions } from "@/lib/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { PracticeChart } from "@/components/PracticeChart";
 import type { Session } from "@/types";
 
 function formatDuration(seconds: number): string {
@@ -28,20 +29,23 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!user) return;
-    getUserSessions(user.uid)
-      .then(setSessions)
-      .finally(() => setFetching(false));
+    const unsubscribe = subscribeToUserSessions(user.uid, (sessions) => {
+      setSessions(sessions);
+      setFetching(false);
+    });
+    return unsubscribe;
   }, [user]);
 
   if (loading || !user) return null;
 
   const totalSeconds = sessions.reduce(
-    (sum, s) => sum + (s.totalDurationSeconds ?? 0),
+    (sum, s) =>
+      sum + s.blocks.reduce((b, block) => b + block.durationSeconds, 0),
     0,
   );
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8 space-y-8">
+    <div className="max-w-2xl mx-auto px-4 py-8 space-y-4">
       <header className="space-y-4">
         <h1 className="text-3xl font-bold text-center">PracticeLog</h1>
         <div className="flex justify-center">
@@ -56,6 +60,12 @@ export default function DashboardPage() {
           </Button>
         </div>
       </header>
+
+      <section className="fixed sm:relative -bottom-4 sm:bottom-0 left-0 right-0 bg-background/20 backdrop-blur p-8 sm:p-0">
+        <Button size="lg" className="w-full text-base" asChild>
+          <Link href="/session">Start session</Link>
+        </Button>
+      </section>
 
       <div className="grid grid-cols-2 gap-4">
         <Card size="sm">
@@ -74,6 +84,15 @@ export default function DashboardPage() {
         </Card>
       </div>
 
+      <Card>
+        <CardContent className="space-y-2">
+          <p className="text-xs text-muted-foreground uppercase tracking-wider">
+            Last 7 days
+          </p>
+          <PracticeChart sessions={sessions} />
+        </CardContent>
+      </Card>
+
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
           Recent sessions
@@ -82,43 +101,52 @@ export default function DashboardPage() {
           <p className="text-muted-foreground text-sm">Loading...</p>
         ) : sessions.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            No sessions yet. Start your first one above.
+            No sessions yet. Click the button below to start your first session!
           </p>
         ) : (
           <ul className="space-y-2">
             {sessions.slice(0, 5).map((s) => (
               <li key={s.id}>
-                <Card size="sm">
-                  <CardContent className="flex justify-between items-center">
-                    <div>
-                      <p className="font-medium">
-                        {s.date.toDate().toLocaleDateString("en-GB", {
-                          weekday: "short",
-                          day: "numeric",
-                          month: "short",
-                        })}
+                <Link href={`/sessions/${s.id}`}>
+                  <Card
+                    size="sm"
+                    className="hover:bg-muted transition-shadow cursor-pointer"
+                  >
+                    <CardContent className="flex justify-between items-center">
+                      <div>
+                        <p className="font-medium">
+                          {s.date.toDate().toLocaleDateString("en-GB", {
+                            weekday: "short",
+                            day: "numeric",
+                            month: "short",
+                          })}
+                          <span className="text-muted-foreground font-normal ml-2">
+                            {s.date.toDate().toLocaleTimeString("en-GB", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {s.blocks.length} block
+                          {s.blocks.length !== 1 ? "s" : ""}
+                        </p>
+                      </div>
+                      <p className="text-lg font-semibold">
+                        {formatDuration(
+                          s.blocks.reduce(
+                            (sum, b) => sum + b.durationSeconds,
+                            0,
+                          ),
+                        )}
                       </p>
-                      <p className="text-sm text-muted-foreground">
-                        {s.blocks.length} exercise
-                        {s.blocks.length !== 1 ? "s" : ""}
-                      </p>
-                    </div>
-                    <p className="text-lg font-semibold">
-                      {s.totalDurationSeconds
-                        ? formatDuration(s.totalDurationSeconds)
-                        : "—"}
-                    </p>
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+                </Link>
               </li>
             ))}
           </ul>
         )}
-      </section>
-      <section className="fixed sm:relative bottom-0 left-0 right-0 bg-background/80 backdrop-blur p-4 sm:p-0">
-        <Button size="lg" className="w-full text-base" asChild>
-          <Link href="/session">Start session</Link>
-        </Button>
       </section>
     </div>
   );
