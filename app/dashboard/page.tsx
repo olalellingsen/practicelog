@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/AuthContext";
-import { subscribeToUserSessions } from "@/lib/firestore";
+import { subscribeToUserSessions, getExercises } from "@/lib/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PracticeChart } from "@/components/PracticeChart";
-import type { Session } from "@/types";
+import { DistributionCharts } from "@/components/DistributionCharts";
+import type { Exercise, Session } from "@/types";
 
 function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -21,6 +22,7 @@ export default function DashboardPage() {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [exercises, setExercises] = useState<Exercise[]>([]);
   const [fetching, setFetching] = useState(true);
 
   useEffect(() => {
@@ -29,6 +31,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!user) return;
+    getExercises().then(setExercises);
     const unsubscribe = subscribeToUserSessions(user.uid, (sessions) => {
       setSessions(sessions);
       setFetching(false);
@@ -54,6 +57,9 @@ export default function DashboardPage() {
           </Button>
           <Button variant="ghost" size="sm" asChild>
             <Link href="/pieces">Pieces</Link>
+          </Button>
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/settings">Settings</Link>
           </Button>
           <Button variant="ghost" size="sm" onClick={logout}>
             Sign out
@@ -92,6 +98,17 @@ export default function DashboardPage() {
           <PracticeChart sessions={sessions} />
         </CardContent>
       </Card>
+
+      {sessions.length > 0 && (
+        <Card>
+          <CardContent className="space-y-2">
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">
+              All-time distribution
+            </p>
+            <DistributionCharts sessions={sessions} exercises={exercises} />
+          </CardContent>
+        </Card>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">

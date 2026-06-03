@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/AuthContext";
-import { getExercises, addExercise } from "@/lib/firestore";
-import { TECHNIQUE_TAGS } from "@/types";
-import type { Exercise } from "@/types";
+import { getExercises, addExercise, getUserConfig } from "@/lib/firestore";
+import type { Exercise, UserConfig } from "@/types";
+import { DEFAULT_USER_CONFIG } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,7 @@ export default function ExercisesPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [config, setConfig] = useState<UserConfig>(DEFAULT_USER_CONFIG);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -28,7 +29,9 @@ export default function ExercisesPage() {
   }, [user, loading, router]);
 
   useEffect(() => {
-    if (user) getExercises().then(setExercises);
+    if (!user) return;
+    getExercises().then(setExercises);
+    getUserConfig(user.uid).then(setConfig);
   }, [user]);
 
   function toggleTag(tag: string) {
@@ -101,7 +104,7 @@ export default function ExercisesPage() {
               <div className="space-y-1.5">
                 <label className="text-sm text-muted-foreground">Tags</label>
                 <div className="flex flex-wrap gap-2">
-                  {TECHNIQUE_TAGS.map((tag) => (
+                  {config.techniqueTags.map((tag) => (
                     <button key={tag} type="button" onClick={() => toggleTag(tag)}>
                       <Badge
                         variant={selectedTags.includes(tag) ? "default" : "outline"}

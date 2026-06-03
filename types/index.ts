@@ -8,24 +8,26 @@ export const PIECE_CATEGORIES = [
 ] as const;
 export type PieceCategory = (typeof PIECE_CATEGORIES)[number];
 
-// Quick-log categories — no named entry needed
-export const LOG_CATEGORIES = ["Ear-training", "Other"] as const;
-export type LogCategory = (typeof LOG_CATEGORIES)[number];
+export type Category = string;
 
-export type Category = "Technique" | PieceCategory | LogCategory;
+export interface UserConfig {
+  quickLogCategories: string[];
+  techniqueTags: string[];
+}
 
-export const TECHNIQUE_TAGS = [
-  "Register",
-  "Articulation",
-  "Flexibility",
-  "Endurance",
-  "Scales",
-  "Arpeggios",
-  "Tone",
-  "Breathing",
-] as const;
-
-export type TechniqueTag = (typeof TECHNIQUE_TAGS)[number];
+export const DEFAULT_USER_CONFIG: UserConfig = {
+  quickLogCategories: ["Other"],
+  techniqueTags: [
+    "Register",
+    "Articulation",
+    "Flexibility",
+    "Endurance",
+    "Scales",
+    "Arpeggios",
+    "Tone",
+    "Breathing",
+  ],
+};
 
 export type Register = "low" | "mid" | "high" | "full";
 

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Figtree } from "next/font/google";
+import { Geist, Figtree, Raleway } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 
-const figtree = Figtree({subsets:['latin'],variable:'--font-sans'});
+const raleway = Raleway({subsets:['latin'],variable:'--font-sans'});
 
 const geist = Geist({ subsets: ["latin"] });
 
@@ -19,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={cn("h-full", "font-sans", figtree.variable)}>
+    <html lang="en" className={cn("h-full", "font-sans", raleway.variable)}>
       <body className={`${geist.className} min-h-full`}>
         <AuthProvider>{children}</AuthProvider>
       </body>

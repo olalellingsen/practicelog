@@ -4,15 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Timestamp } from "firebase/firestore";
 import { useAuth } from "@/lib/AuthContext";
-import { getExercises, getPieces, finalizeSession } from "@/lib/firestore";
-import { LOG_CATEGORIES, PIECE_CATEGORIES } from "@/types";
+import { getExercises, getPieces, finalizeSession, getUserConfig } from "@/lib/firestore";
+import { PIECE_CATEGORIES, DEFAULT_USER_CONFIG } from "@/types";
 import type {
   Exercise,
   Piece,
   SessionBlock,
   ActiveBlock,
-  LogCategory,
   PieceCategory,
+  UserConfig,
 } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +30,7 @@ export default function SessionPage() {
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [pieces, setPieces] = useState<Piece[]>([]);
+  const [config, setConfig] = useState<UserConfig>(DEFAULT_USER_CONFIG);
   const [sessionStartTime] = useState(() => new Date());
   const [blocks, setBlocks] = useState<SessionBlock[]>([]);
   const [active, setActive] = useState<ActiveBlock | null>(null);
@@ -48,6 +49,7 @@ export default function SessionPage() {
     if (!user) return;
     getExercises().then(setExercises);
     getPieces().then(setPieces);
+    getUserConfig(user.uid).then(setConfig);
   }, [user]);
 
   useEffect(() => {
@@ -86,7 +88,7 @@ export default function SessionPage() {
     });
   }
 
-  function startCategoryBlock(category: LogCategory) {
+  function startCategoryBlock(category: string) {
     if (active) saveCurrentBlock();
     setActive({
       label: category,
@@ -354,10 +356,10 @@ export default function SessionPage() {
           Quick log
         </p>
         <div className="flex flex-wrap gap-2">
-          {([...PIECE_CATEGORIES, ...LOG_CATEGORIES] as const).map((cat) => (
+          {([...PIECE_CATEGORIES, ...config.quickLogCategories]).map((cat) => (
             <Button
               key={cat}
-              onClick={() => startCategoryBlock(cat as LogCategory)}
+              onClick={() => startCategoryBlock(cat)}
               variant={
                 active?.category === cat &&
                 !active.exerciseId &&

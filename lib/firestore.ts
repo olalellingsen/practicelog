@@ -4,6 +4,7 @@ import {
   addDoc,
   getDoc,
   getDocs,
+  setDoc,
   onSnapshot,
   query,
   where,
@@ -11,7 +12,8 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import type { Exercise, Piece, Session, SessionBlock } from "@/types";
+import type { Exercise, Piece, Session, SessionBlock, UserConfig } from "@/types";
+import { DEFAULT_USER_CONFIG } from "@/types";
 
 // Exercises (technique only)
 
@@ -78,6 +80,21 @@ export async function getSession(sessionId: string): Promise<Session | null> {
   const snap = await getDoc(doc(db, "sessions", sessionId));
   if (!snap.exists()) return null;
   return { id: snap.id, ...snap.data() } as Session;
+}
+
+// User config
+
+export async function getUserConfig(userId: string): Promise<UserConfig> {
+  const snap = await getDoc(doc(db, "userConfig", userId));
+  if (!snap.exists()) return { ...DEFAULT_USER_CONFIG };
+  return { ...DEFAULT_USER_CONFIG, ...snap.data() } as UserConfig;
+}
+
+export async function updateUserConfig(
+  userId: string,
+  config: Partial<UserConfig>
+): Promise<void> {
+  await setDoc(doc(db, "userConfig", userId), config, { merge: true });
 }
 
 export function subscribeToUserSessions(
